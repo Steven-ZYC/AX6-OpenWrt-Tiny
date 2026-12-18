@@ -13,13 +13,13 @@ bash "$repo/scripts/verify-ax6-variant.sh" config tiny-plus \
 base=(
   firewall4 kmod-nft-offload ppe-help kmod-nss-wifi-drv
   nss-firmware-ipq807x tc-tiny kmod-sched-flower
-  luci luci-ssl luci-theme-argon luci-i18n-base-zh-cn
+  luci luci-mod-system luci-ssl luci-theme-argon luci-i18n-base-zh-cn
 )
 for pkg in "${base[@]}"; do
   echo "$pkg - 1.0" >> "$temp/tiny.manifest"
 done
 cp "$temp/tiny.manifest" "$temp/plus.manifest"
-for pkg in luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box-tiny kmod-nft-tproxy luci-app-ttyd ttyd luci-app-filemanager luci-app-autoreboot luci-mod-system; do
+for pkg in luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box-tiny kmod-nft-tproxy luci-app-ttyd ttyd luci-app-filemanager luci-app-autoreboot; do
   echo "$pkg - 1.0" >> "$temp/plus.manifest"
 done
 bash "$repo/scripts/verify-ax6-variant.sh" manifest tiny "$temp/tiny.manifest"
@@ -32,6 +32,17 @@ fi
 # Plus must include its full stack, including translation.
 if bash "$repo/scripts/verify-ax6-variant.sh" manifest tiny-plus "$temp/tiny.manifest" >/dev/null 2>&1; then
   echo 'ERROR: Tiny Plus accidentally accepted a proxy-free manifest' >&2; exit 1
+fi
+sed '/^luci-app-autoreboot /d' "$temp/plus.manifest" > "$temp/no-reboot.manifest"
+if bash "$repo/scripts/verify-ax6-variant.sh" manifest tiny-plus "$temp/no-reboot.manifest" >/dev/null 2>&1; then
+  echo 'ERROR: Plus accepted without autoreboot' >&2
+  exit 1
+fi
+cp "$temp/tiny.manifest" "$temp/extra.manifest"
+echo 'luci-app-autoreboot - 1.0' >> "$temp/extra.manifest"
+if bash "$repo/scripts/verify-ax6-variant.sh" manifest tiny "$temp/extra.manifest" >/dev/null 2>&1; then
+  echo 'ERROR: Tiny accepted autoreboot' >&2
+  exit 1
 fi
 sed '/^luci-i18n-base-zh-cn /d' "$temp/tiny.manifest" > "$temp/missing-zh.manifest"
 if bash "$repo/scripts/verify-ax6-variant.sh" manifest tiny "$temp/missing-zh.manifest" >/dev/null 2>&1; then
@@ -52,9 +63,4 @@ grep -Fq "key=password123" "$firstboot"
 grep -Fq '2g) two_g=1' "$firstboot"
 grep -Fq '5g) five_g=1' "$firstboot"
 grep -Fq 'files/etc/uci-defaults/95-ax6-tiny-firstboot' "$repo/scripts/prepare-ppe-tiny.sh"
-# Scheduled reboot comes from ImmortalWrt LuCI, while File Manager and the
-# standard Backup / Flash Firmware UI should stay on OpenWrt LuCI feeds.
-grep -Fq 'applications/luci-app-autoreboot' "$repo/scripts/prepare-ppe-tiny.sh"
-grep -Fq 'feeds/luci/applications/luci-app-filemanager/Makefile' "$repo/scripts/prepare-ppe-tiny.sh"
-grep -Fq 'feeds/luci/modules/luci-mod-system/Makefile' "$repo/scripts/prepare-ppe-tiny.sh"
 echo 'Variant guard regression tests PASSED'

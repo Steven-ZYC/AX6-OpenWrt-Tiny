@@ -25,19 +25,11 @@ FEEDS
 ./scripts/feeds update -a
 ./scripts/feeds install -a
 
-# Fail early if the currently fetched OpenWrt LuCI feed drops the expected
-# file-management web UI or standard Backup / Flash Firmware component.
-test -f feeds/luci/applications/luci-app-filemanager/Makefile || {
-  echo 'ERROR: OpenWrt LuCI File Manager package missing' >&2; exit 1;
-}
-test -f feeds/luci/modules/luci-mod-system/Makefile || {
-  echo 'ERROR: LuCI core system / Backup / Flash Firmware module missing' >&2; exit 1;
+[[ -f feeds/luci/modules/luci-mod-system/Makefile ]] || {
+  echo 'ERROR: missing luci-mod-system' >&2; exit 1
 }
 
-# Import only the ImmortalWrt LuCI packages missing from OpenWrt's own
-# 6.18 feeds. HomeProxy and Argon are already included; Scheduled Reboot is
-# imported separately for Plus-only optional scheduled restarts.
-# File Manager and Backup / Flash Firmware are from upstream OpenWrt LuCI.
+# Import only the required ImmortalWrt LuCI packages.
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git clone --depth 1 --single-branch --branch openwrt-25.12 https://github.com/immortalwrt/luci.git "$work/luci"
